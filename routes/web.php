@@ -24,6 +24,7 @@ Route::post('logout', [LoginController::class, 'logout'])->name('logout');
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/profile', [ProfileController::class, 'index'])->name('profile.index');
+    Route::get('/masters/{master}', [ProfileController::class, 'master'])->name('masters.show');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     
     Route::get('/services/list', [ServiceController::class, 'index'])->name('services.index');
@@ -56,6 +57,9 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/services/{service}', [ServiceController::class, 'destroy'])->name('services.destroy');
 
         Route::get('/promotions/manage', [PromotionController::class, 'manage'])->name('promotions.manage');
+        Route::post('/promotions/codes', [PromotionController::class, 'storeCode'])->name('promotions.codes.store');
+        Route::patch('/promotions/codes/{promoCode}/toggle', [PromotionController::class, 'toggleCode'])->name('promotions.codes.toggle');
+        Route::delete('/promotions/codes/{promoCode}', [PromotionController::class, 'destroyCode'])->name('promotions.codes.destroy');
         Route::post('/promotions/daily', [PromotionController::class, 'storeDaily'])->name('promotions.daily.store');
         Route::delete('/promotions/daily/{dailyServicePromotion}', [PromotionController::class, 'destroyDaily'])->name('promotions.daily.destroy');
         Route::post('/promotions/combos', [PromotionController::class, 'storeCombo'])->name('promotions.combo.store');

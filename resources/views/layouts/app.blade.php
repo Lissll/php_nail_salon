@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
     @include('partials.salon-theme')
+    @include('partials.modern-ui')
     @stack('styles')
 </head>
 <body class="d-flex flex-column min-vh-100">
@@ -117,18 +118,10 @@
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            document.querySelectorAll('.alert-auto-dismiss').forEach(function (alert) {
-                setTimeout(function () {
-                    alert.classList.remove('show');
-                    setTimeout(function () {
-                        alert.remove();
-                    }, 500);
-                }, 4000);
-            });
-        });
-    </script>
+    <script src="{{ asset('js/app.js') }}"></script>
+    <script src="{{ asset('js/booking.js') }}"></script>
+    <script src="{{ asset('js/appointments.js') }}"></script>
+    <script src="{{ asset('js/promotions.js') }}"></script>
     @stack('scripts')
 </body>
 </html>

@@ -19,6 +19,14 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'specialization',
+        'experience_years',
+        'bio',
+        'education',
+        'achievements',
+        'work_style',
+        'services_description',
+        'phone',
     ];
 
     protected $hidden = [
@@ -32,6 +40,11 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function appointmentsAsMaster()
+    {
+        return $this->hasMany(Appointment::class, 'master_id');
     }
 
     public function isAdmin()

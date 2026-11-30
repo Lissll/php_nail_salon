@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\DailyServicePromotion;
 use App\Models\Service;
 use App\Models\ServiceCombo;
+use App\Models\PromoCode;
 use Illuminate\Http\Request;
 
 class PromotionController extends Controller
@@ -15,11 +16,36 @@ class PromotionController extends Controller
         $dailyPromotions = DailyServicePromotion::with('service')
             ->orderByDesc('date')
             ->get();
-        $combos = ServiceCombo::with(['service1', 'service2'])
-            ->orderByDesc('created_at')
-            ->get();
+        $combos = ServiceCombo::with(['service1', 'service2'])->orderByDesc('created_at')->get();
+        $promoCodes = PromoCode::withCount('appointments')->orderByDesc('created_at')->get();
 
-        return view('promotions.manage', compact('services', 'dailyPromotions', 'combos'));
+        return view('promotions.manage', compact('services', 'dailyPromotions', 'combos', 'promoCodes'));
+    }
+
+
+    public function storeCode(Request $request)
+    {
+        $request->merge(['code' => mb_strtoupper(trim((string) $request->input('code')))]);
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:40', 'regex:/^[\pL\pN _-]+$/u', 'unique:promo_codes,code'],
+            'discount_percent' => 'required|integer|min:1|max:90',
+            'expires_at' => 'nullable|date|after_or_equal:today',
+        ]);
+        $data['created_by'] = $request->user()->id;
+        PromoCode::create($data);
+        return redirect()->route('promotions.manage')->with('success', 'Промокод создан');
+    }
+
+    public function toggleCode(PromoCode $promoCode)
+    {
+        $promoCode->update(['is_active' => !$promoCode->is_active]);
+        return back()->with('success', 'Статус промокода обновлён');
+    }
+
+    public function destroyCode(PromoCode $promoCode)
+    {
+        $promoCode->delete();
+        return back()->with('success', 'Промокод удалён');
     }
 
     public function storeDaily(Request $request)

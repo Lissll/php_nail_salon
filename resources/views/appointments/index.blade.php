@@ -13,6 +13,19 @@
     @endif
 </div>
 
+@if(Auth::user()->isMaster())
+<div class="card mb-4" style="border:1px solid var(--rn-border-soft);border-radius:1.25rem;box-shadow:var(--rn-shadow-sm)">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"><div><h5 class="mb-1">Моё расписание</h5><p class="text-muted small mb-0">Загруженность по дням и занятые интервалы</p></div><span class="rn-chip">{{ $appointments->whereNotIn('status', ['cancelled'])->count() }} активных записей</span></div>
+        <div class="row g-3">
+            @forelse($masterDailySummary->sortKeys() as $day => $items)
+            <div class="col-md-6 col-xl-4"><div class="p-3 h-100 rounded-4" style="background:var(--rn-50);border:1px solid var(--rn-border-soft)"><div class="d-flex justify-content-between align-items-center mb-2"><strong>{{ \Carbon\Carbon::parse($day)->translatedFormat('d F, l') }}</strong><span class="rn-chip">{{ $items->count() }} {{ trans_choice('запись|записи|записей', $items->count()) }}</span></div><div class="d-flex flex-wrap gap-2">@foreach($items->sortBy('appointment_date') as $item)<span class="badge rounded-pill" style="background:#f4dce5;color:#9d315b;padding:.5rem .65rem">{{ \Carbon\Carbon::parse($item->appointment_date)->format('H:i') }}–{{ \Carbon\Carbon::parse($item->appointment_date)->addMinutes($item->service->duration)->format('H:i') }}</span>@endforeach</div><div class="master-timeline mt-3">@foreach(($masterDailyTimeline[$day] ?? []) as $slot)<span class="timeline-slot {{ $slot['busy'] ? 'is-busy' : 'is-free' }}" title="{{ $slot['busy'] ? 'Занято' : 'Свободно' }}">{{ $slot['time'] }}</span>@endforeach</div><small class="text-muted d-block mt-2">Розовым отмечено занятое время, зелёным — свободное</small></div></div>
+            @empty <div class="col-12 text-muted">Пока нет запланированных записей.</div> @endforelse
+        </div>
+    </div>
+</div>
+@endif
+
 <div class="card">
     <div class="card-header bg-primary">
         Журнал записей
@@ -50,7 +63,7 @@
                         @if(Auth::user()->isAdmin() || Auth::user()->isManager())
                             <td>{{ $appointment->client->name }}</td>
                         @endif
-                        <td>{{ $appointment->master->name }}</td>
+                        <td>{{ $appointment->master->name }}@if(Auth::user()->isAdmin() || Auth::user()->isManager() || Auth::user()->isClient())<a class="d-block small" href="{{ route('masters.show', $appointment->master) }}">Профиль мастера</a>@endif</td>
                         <td style="white-space: nowrap;">
                             {{ \Carbon\Carbon::parse($appointment->appointment_date)->format('d.m.Y H:i') }}
                         </td>
@@ -58,7 +71,7 @@
                             @if($appointment->hasDiscount())
                                 <span class="old-price d-block">{{ number_format($appointment->service->price, 0, ',', ' ') }} ₽</span>
                                 <span class="rn-price">{{ number_format($appointment->final_price, 0, ',', ' ') }} ₽</span>
-                                <small class="rn-discount" style="padding: .1rem .55rem; font-size: .7rem;">−{{ $appointment->discount_percent }}%</small>
+                                <small class="rn-discount" style="padding: .1rem .55rem; font-size: .7rem;">−{{ max((int) $appointment->discount_percent, (int) $appointment->promo_discount_percent) }}%</small>
                             @else
                                 <span class="rn-price">{{ number_format($appointment->service->price, 0, ',', ' ') }} ₽</span>
                             @endif
@@ -132,134 +145,3 @@
     </div>
 </div>
 @endsection
-
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-
-    function showMessage(message, type) {
-        const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
-        const alert = document.createElement('div');
-        alert.className = `alert ${alertClass} alert-dismissible fade show`;
-        alert.innerHTML = `${message}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
-        const container = document.querySelector('main');
-        if (container.firstChild) {
-            container.insertBefore(alert, container.firstChild);
-        } else {
-            container.appendChild(alert);
-        }
-        setTimeout(() => alert.remove(), 3000);
-    }
-
-    function getStatusText(status) {
-        const map = {pending: 'Ожидает', confirmed: 'Подтверждена', completed: 'Выполнена', cancelled: 'Отменена'};
-        return map[status] || status;
-    }
-
-    function getStatusClass(status) {
-        const map = {pending: 'status-pending', confirmed: 'status-confirmed', completed: 'status-completed', cancelled: 'status-cancelled'};
-        return map[status] || '';
-    }
-
-    const statusSelects = document.querySelectorAll('.status-select');
-    statusSelects.forEach(select => {
-        select.addEventListener('change', function(e) {
-            const url = this.dataset.url;
-            const appointmentId = this.dataset.id;
-            const status = this.value;
-            const selectElement = this;
-            const originalValue = selectElement.value;
-
-            selectElement.disabled = true;
-
-            fetch(url, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify({ status: status })
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    const badge = document.getElementById(`status-badge-${appointmentId}`);
-                    if (badge) {
-                        badge.textContent = data.status_text || getStatusText(status);
-                        badge.className = `status-badge ${data.status_class || getStatusClass(status)}`;
-                    }
-                    showMessage('Статус обновлен', 'success');
-                    if (status === 'completed' || status === 'cancelled') {
-                        selectElement.remove();
-                    }
-                } else {
-                    showMessage('Ошибка: ' + (data.error || 'неизвестная'), 'error');
-                    selectElement.value = originalValue;
-                }
-                selectElement.disabled = false;
-            })
-            .catch(error => {
-                console.error('Fetch error:', error);
-                showMessage('Ошибка сервера', 'error');
-                selectElement.value = originalValue;
-                selectElement.disabled = false;
-            });
-        });
-    });
-
-    const deleteButtons = document.querySelectorAll('.delete-appointment');
-    const deleteAppointmentModal = new bootstrap.Modal(document.getElementById('deleteAppointmentModal'));
-    const confirmDeleteAppointmentBtn = document.getElementById('confirm-delete-appointment-btn');
-    let selectedDeleteButton = null;
-
-    deleteButtons.forEach(button => {
-        button.addEventListener('click', function() {
-            selectedDeleteButton = this;
-            deleteAppointmentModal.show();
-        });
-    });
-
-    confirmDeleteAppointmentBtn.addEventListener('click', function () {
-        if (!selectedDeleteButton) return;
-
-        const url = selectedDeleteButton.dataset.url;
-        const appointmentId = selectedDeleteButton.dataset.id;
-        const row = document.getElementById(`appointment-row-${appointmentId}`);
-        const btn = selectedDeleteButton;
-
-        btn.disabled = true;
-        confirmDeleteAppointmentBtn.disabled = true;
-
-        fetch(url, {
-            method: 'DELETE',
-            headers: {
-                'X-CSRF-TOKEN': csrfToken,
-                'Accept': 'application/json'
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                if (row) row.remove();
-                deleteAppointmentModal.hide();
-                showMessage('Запись удалена', 'success');
-            } else {
-                showMessage('Ошибка: ' + (data.error || 'неизвестная'), 'error');
-                btn.disabled = false;
-            }
-        })
-        .catch(error => {
-            console.error('Fetch error:', error);
-            showMessage('Ошибка сервера', 'error');
-            btn.disabled = false;
-        })
-        .finally(() => {
-            confirmDeleteAppointmentBtn.disabled = false;
-            selectedDeleteButton = null;
-        });
-    });
-});
-</script>
-@endpush

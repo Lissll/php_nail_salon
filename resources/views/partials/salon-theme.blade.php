@@ -85,6 +85,7 @@
         border-bottom: 1px solid var(--rn-border-soft);
         padding-top: 1rem;
         padding-bottom: 1rem;
+        z-index: 1030;
     }
 
     .navbar-salon .navbar-brand {

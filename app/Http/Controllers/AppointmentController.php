@@ -7,12 +7,16 @@ use App\Models\DailyServicePromotion;
 use App\Models\Service;
 use App\Models\ServiceCombo;
 use App\Models\User;
+use App\Models\PromoCode;
+use App\Services\AppointmentScheduleService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class AppointmentController extends Controller
 {
+    public function __construct(private readonly AppointmentScheduleService $schedule) {}
+
     public function index()
     {
         $user = Auth::user();
@@ -33,7 +37,28 @@ class AppointmentController extends Controller
                 ->get();
         }
 
-        return view('appointments.index', compact('appointments'));
+        $masterDailySummary = $user->isMaster()
+            ? $appointments->filter(fn ($item) => $item->status !== Appointment::STATUS_CANCELLED)->groupBy(fn ($item) => Carbon::parse($item->appointment_date)->toDateString())
+            : collect();
+        $masterDailyTimeline = [];
+        foreach ($masterDailySummary as $day => $items) {
+            $date = Carbon::parse($day);
+            [$from, $to] = $this->schedule->workingHours($date);
+            for ($minute = $from * 60; $minute < $to * 60; $minute += 30) {
+                $slotStart = $date->copy()->startOfDay()->addMinutes($minute);
+                $busy = $items->contains(function ($item) use ($slotStart) {
+                    $start = Carbon::parse($item->appointment_date);
+                    return $this->schedule->overlaps($slotStart, 30, $start, $item->service->duration);
+                });
+                $masterDailyTimeline[$day][] = ['time' => $slotStart->format('H:i'), 'busy' => $busy];
+            }
+        }
+
+        return view('appointments.index', compact(
+            'appointments',
+            'masterDailySummary',
+            'masterDailyTimeline'
+        ));
     }
 
     public function create()
@@ -41,10 +66,9 @@ class AppointmentController extends Controller
         $services = Service::all();
         $masters = User::where('role', User::ROLE_MASTER)->get();
         $clients = User::where('role', User::ROLE_CLIENT)->get();
-        $selectedServiceId = request()->integer('service_id');
-        if (! $services->contains('id', $selectedServiceId)) {
-            $selectedServiceId = null;
-        }
+        $requestedServiceId = request()->query('service_id');
+        $selectedService = $requestedServiceId ? Service::find($requestedServiceId) : null;
+        $selectedServiceId = $selectedService?->id;
 
         $user = Auth::user();
         $isAdminOrManager = $user->isAdmin() || $user->isManager();
@@ -93,63 +117,27 @@ class AppointmentController extends Controller
 
     public function getAvailableSlots(Request $request)
     {
-        $masterId = $request->master_id;
+        $request->validate([
+            'master_id' => 'required|integer',
+            'date' => 'required|date_format:Y-m-d',
+            'service_id' => 'required|integer',
+        ]);
+        $masterId = (int) $request->master_id;
         $date = $request->date;
-        $serviceId = $request->service_id;
+        $serviceId = (int) $request->service_id;
 
         if (!$masterId || !$date || !$serviceId) {
             return response()->json([]);
         }
 
-        $master = User::find($masterId);
+        $master = User::where('role', User::ROLE_MASTER)->find($masterId);
         $service = Service::find($serviceId);
 
-        if (!$master || !$service) {
+        if (!$master || !$service || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
             return response()->json([]);
         }
 
-        $selectedDate = Carbon::parse($date);
-
-        if ($selectedDate->lt(Carbon::today())) {
-            return response()->json([]);
-        }
-
-        [$workStart, $workEnd] = $this->workHoursFor($selectedDate);
-
-        $existingAppointments = Appointment::where('master_id', $masterId)
-            ->whereDate('appointment_date', $date)
-            ->whereNotIn('status', ['cancelled'])
-            ->get();
-
-        $availableSlots = [];
-        $currentTime = Carbon::parse($date . ' ' . $workStart . ':00');
-        $endTime = Carbon::parse($date . ' ' . $workEnd . ':00');
-        $duration = $service->duration;
-
-        while ($currentTime->copy()->addMinutes($duration) <= $endTime) {
-            $slotEnd = $currentTime->copy()->addMinutes($duration);
-            $isAvailable = true;
-
-            foreach ($existingAppointments as $appointment) {
-                $appointmentStart = Carbon::parse($appointment->appointment_date);
-                $appointmentEnd = $appointmentStart->copy()->addMinutes(
-                    $appointment->service->duration
-                );
-
-                if ($currentTime < $appointmentEnd && $slotEnd > $appointmentStart) {
-                    $isAvailable = false;
-                    break;
-                }
-            }
-
-            if ($isAvailable && $currentTime > Carbon::now()->addMinutes(10)) {
-                $availableSlots[] = $currentTime->format('H:i');
-            }
-
-            $currentTime->addMinutes(30);
-        }
-
-        return response()->json($availableSlots);
+        return response()->json($this->schedule->slots($masterId, $date, $service));
     }
 
     public function store(Request $request)
@@ -167,10 +155,13 @@ class AppointmentController extends Controller
             $request->validate([
                 'client_id' => 'required|exists:users,id',
             ]);
+            abort_unless(User::whereKey($request->client_id)->where('role', User::ROLE_CLIENT)->exists(), 422, 'Выбранная учётная запись не является клиентом');
             $clientId = $request->client_id;
         } else {
             $clientId = $user->id;
         }
+
+        abort_unless(User::whereKey($validated['master_id'])->where('role', User::ROLE_MASTER)->exists(), 422, 'Выбранный пользователь не является мастером');
 
         $service = Service::findOrFail($validated['service_id']);
         $appointmentDateTime = Carbon::parse($validated['appointment_date'] . ' ' . $validated['appointment_time']);
@@ -180,7 +171,7 @@ class AppointmentController extends Controller
         }
 
         if (! $this->isWithinWorkingHours($appointmentDateTime, $service->duration)) {
-            [$workStart, $workEnd] = $this->workHoursFor($appointmentDateTime);
+            [$workStart, $workEnd] = $this->schedule->workingHours($appointmentDateTime);
             return back()->withErrors(['appointment_time' => "Запись возможна только с {$workStart}:00 до {$workEnd}:00 (с учётом длительности услуги)"])->withInput();
         }
 
@@ -193,6 +184,13 @@ class AppointmentController extends Controller
             $appointmentDateTime,
             $request->integer('daily_promotion_id') ?: null
         );
+        $promoCode = null;
+        if ($request->filled('promo_code')) {
+            $promoCode = PromoCode::whereRaw('UPPER(code) = ?', [mb_strtoupper(trim($request->promo_code))])->first();
+            if (!$promoCode || !$promoCode->isUsable()) {
+                return back()->withErrors(['promo_code' => 'Промокод не найден, отключён или срок его действия истёк'])->withInput();
+            }
+        }
 
         Appointment::create([
             'client_id' => $clientId,
@@ -201,11 +199,14 @@ class AppointmentController extends Controller
             'appointment_date' => $appointmentDateTime,
             'status' => Appointment::STATUS_PENDING,
             'discount_percent' => $discountPercent,
+            'promo_code_id' => $promoCode?->id,
+            'promo_discount_percent' => $promoCode?->discount_percent,
+            'promo_code_text' => $promoCode?->code,
         ]);
 
         $message = 'Запись успешно создана';
-        if ($discountPercent) {
-            $message .= " (скидка {$discountPercent}%)";
+        if ($discountPercent || $promoCode) {
+            $message .= ' (скидка ' . max((int) $discountPercent, (int) ($promoCode?->discount_percent ?? 0)) . '%)';
         }
 
         return redirect()->route('appointments.index')
@@ -262,7 +263,7 @@ class AppointmentController extends Controller
             }
 
             if (! $this->isWithinWorkingHours($data['datetime'], $data['service']->duration)) {
-                [$workStart, $workEnd] = $this->workHoursFor($data['datetime']);
+                [$workStart, $workEnd] = $this->schedule->workingHours($data['datetime']);
                 return back()->withErrors([
                     $data['time_field'] => "Запись возможна только с {$workStart}:00 до {$workEnd}:00",
                 ])->withInput();
@@ -319,63 +320,14 @@ class AppointmentController extends Controller
         return $promotion?->discount_percent;
     }
 
-    private function workHoursFor(Carbon $date): array
-    {
-        if ($date->isWeekend()) {
-            return [10, 19];
-        }
-
-        return [9, 21];
-    }
-
     private function isWithinWorkingHours(Carbon $start, int $duration): bool
     {
-        [$workStart, $workEnd] = $this->workHoursFor($start);
-
-        $open = $start->copy()->startOfDay()->addHours($workStart);
-        $close = $start->copy()->startOfDay()->addHours($workEnd);
-
-        return ! $start->lt($open) && $start->copy()->addMinutes($duration)->lte($close);
-    }
-
-    private function intervalsOverlap(Carbon $start1, int $duration1, Carbon $start2, int $duration2): bool
-    {
-        $end1 = $start1->copy()->addMinutes($duration1);
-        $end2 = $start2->copy()->addMinutes($duration2);
-
-        return $start1->lt($end2) && $end1->gt($start2);
+        return $this->schedule->withinWorkingHours($start, $duration);
     }
 
     private function masterHasScheduleConflict(int $masterId, Carbon $start, int $duration, array $pendingSlots = [], ?int $excludeAppointmentId = null): bool
     {
-        $existingAppointments = Appointment::with('service')
-            ->where('master_id', $masterId)
-            ->whereDate('appointment_date', $start->toDateString())
-            ->whereNotIn('status', ['cancelled'])
-            ->when($excludeAppointmentId, function ($query) use ($excludeAppointmentId) {
-                $query->where('id', '!=', $excludeAppointmentId);
-            })
-            ->get();
-
-        foreach ($existingAppointments as $appointment) {
-            $appointmentStart = Carbon::parse($appointment->appointment_date);
-
-            if ($this->intervalsOverlap($start, $duration, $appointmentStart, $appointment->service->duration)) {
-                return true;
-            }
-        }
-
-        foreach ($pendingSlots as $slot) {
-            if ((int) $slot['master_id'] !== $masterId) {
-                continue;
-            }
-
-            if ($this->intervalsOverlap($start, $duration, $slot['datetime'], $slot['duration'])) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->schedule->hasConflict($masterId, $start, $duration, $pendingSlots, $excludeAppointmentId);
     }
 
     public function edit(Appointment $appointment)
@@ -403,7 +355,7 @@ class AppointmentController extends Controller
         $service = Service::findOrFail($validated['service_id']);
 
         if (! $this->isWithinWorkingHours($newDateTime, $service->duration)) {
-            [$workStart, $workEnd] = $this->workHoursFor($newDateTime);
+            [$workStart, $workEnd] = $this->schedule->workingHours($newDateTime);
             return back()->withErrors([
                 'appointment_date' => "Запись возможна только с {$workStart}:00 до {$workEnd}:00 (с учётом длительности услуги)",
             ])->withInput();

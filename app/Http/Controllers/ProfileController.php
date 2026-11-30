@@ -14,29 +14,43 @@ class ProfileController extends Controller
         return view('profile.index', compact('user'));
     }
 
+    public function master(\App\Models\User $master)
+    {
+        abort_unless($master->isMaster(), 404);
+        $master->loadCount(['appointmentsAsMaster as completed_appointments_count' => fn ($query) => $query->where('status', 'completed')]);
+        return view('profile.master', compact('master'));
+    }
+
     public function update(Request $request)
     {
         $user = Auth::user();
-        
-        $validated = $request->validate([
+        $rules = [
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email,' . $user->id,
+            'phone' => 'nullable|string|max:30',
             'current_password' => 'nullable|required_with:new_password',
-            'new_password' => 'nullable|min:6|confirmed',
-        ]);
-        
-        $user->name = $validated['name'];
-        $user->email = $validated['email'];
-        
-        if (!empty($validated['new_password'])) {
-            if (!Hash::check($validated['current_password'], $user->password)) {
-                return back()->withErrors(['current_password' => 'Текущий пароль неверен']);
-            }
-            $user->password = $validated['new_password'];
+            'new_password' => 'nullable|min:8|confirmed',
+        ];
+        if ($user->isMaster()) {
+            $rules += [
+                'specialization' => 'nullable|string|max:150',
+                'experience_years' => 'nullable|integer|min:0|max:60',
+                'bio' => 'nullable|string|max:2000',
+                'education' => 'nullable|string|max:1500',
+                'achievements' => 'nullable|string|max:1500',
+                'work_style' => 'nullable|string|max:1500',
+                'services_description' => 'nullable|string|max:1500',
+            ];
         }
-        
+        $data = $request->validate($rules);
+        $user->fill(collect($data)->only(['name', 'email', 'phone', 'specialization', 'experience_years', 'bio', 'education', 'achievements', 'work_style', 'services_description'])->all());
+        if (!empty($data['new_password'])) {
+            if (!Hash::check($data['current_password'], $user->password)) {
+                return back()->withErrors(['current_password' => 'Текущий пароль неверен'])->withInput();
+            }
+            $user->password = $data['new_password'];
+        }
         $user->save();
-        
-        return redirect()->route('profile.index')->with('success', 'Профиль успешно обновлен');
+        return redirect()->route('profile.index')->with('success', 'Профиль успешно обновлён');
     }
 }

@@ -19,11 +19,15 @@ class Appointment extends Model
         'appointment_date',
         'status',
         'discount_percent',
+        'promo_code_id',
+        'promo_discount_percent',
+        'promo_code_text',
     ];
 
     protected $casts = [
         'appointment_date' => 'datetime',
         'discount_percent' => 'integer',
+        'promo_discount_percent' => 'integer',
     ];
 
     public function client()
@@ -43,18 +47,15 @@ class Appointment extends Model
 
     public function hasDiscount(): bool
     {
-        return $this->discount_percent !== null && $this->discount_percent > 0;
+        return ($this->discount_percent !== null && $this->discount_percent > 0) || ($this->promo_discount_percent !== null && $this->promo_discount_percent > 0);
     }
 
     public function getFinalPriceAttribute(): float
     {
         $price = (float) $this->service->price;
 
-        if ($this->hasDiscount()) {
-            return round($price * (1 - $this->discount_percent / 100), 2);
-        }
-
-        return $price;
+        $discount = max((int) $this->discount_percent, (int) $this->promo_discount_percent);
+        return $discount > 0 ? round($price * (1 - $discount / 100), 2) : $price;
     }
 
     public function getPromotionLabelAttribute(): ?string
@@ -63,11 +64,20 @@ class Appointment extends Model
             return 'Комбо';
         }
 
+        if ($this->promo_code_text) {
+            return 'Промокод ' . $this->promo_code_text;
+        }
+
         if ($this->hasDiscount()) {
             return 'Услуга дня';
         }
 
         return null;
+    }
+
+    public function promoCode()
+    {
+        return $this->belongsTo(PromoCode::class);
     }
 
     public function master()

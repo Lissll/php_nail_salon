@@ -82,6 +82,23 @@
                         </div>
                     </div>
 
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6"><label for="phone" class="form-label">Телефон</label><input class="form-control" id="phone" name="phone" value="{{ old('phone', $user->phone) }}"></div>
+                    </div>
+                    @if($user->isMaster())
+                    <h6 class="rn-section-title"><i class="bi bi-briefcase"></i> Публичный профиль мастера</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6"><label class="form-label" for="specialization">Специализация</label><input class="form-control" id="specialization" name="specialization" maxlength="150" value="{{ old('specialization', $user->specialization) }}" placeholder="Например, маникюр и nail-дизайн"></div>
+                        <div class="col-md-6"><label class="form-label" for="experience_years">Опыт работы, лет</label><input type="number" min="0" max="60" class="form-control" id="experience_years" name="experience_years" value="{{ old('experience_years', $user->experience_years) }}"></div>
+                        <div class="col-12"><label class="form-label" for="bio">О себе</label><textarea class="form-control" id="bio" name="bio" rows="4" maxlength="2000" placeholder="Расскажите о своём опыте, подходе и услугах">{{ old('bio', $user->bio) }}</textarea></div>
+                        <div class="col-md-6"><label class="form-label" for="education">Обучение и квалификация</label><textarea class="form-control" id="education" name="education" rows="3" maxlength="1500" placeholder="Курсы, школы, сертификаты">{{ old('education', $user->education) }}</textarea></div>
+                        <div class="col-md-6"><label class="form-label" for="achievements">Достижения</label><textarea class="form-control" id="achievements" name="achievements" rows="3" maxlength="1500" placeholder="Конкурсы, награды, профессиональные достижения">{{ old('achievements', $user->achievements) }}</textarea></div>
+                        <div class="col-md-6"><label class="form-label" for="work_style">Подход к работе</label><textarea class="form-control" id="work_style" name="work_style" rows="3" maxlength="1500" placeholder="Расскажите о своём подходе к клиентам и работе">{{ old('work_style', $user->work_style) }}</textarea></div>
+                        <div class="col-md-6"><label class="form-label" for="services_description">Направления и услуги</label><textarea class="form-control" id="services_description" name="services_description" rows="3" maxlength="1500" placeholder="Какие процедуры и техники выполняете">{{ old('services_description', $user->services_description) }}</textarea></div>
+                        <div class="col-12"><small class="text-muted">Эти сведения отображаются в публичной карточке мастера, которую клиенты видят перед записью.</small></div>
+                    </div>
+                    @endif
+
                     <h6 class="rn-section-title"><i class="bi bi-shield-lock"></i> Смена пароля</h6>
                     <p class="text-muted small" style="font-weight: 600; margin-top: -.75rem;">Заполните поля ниже, только если хотите задать новый пароль.</p>
 
