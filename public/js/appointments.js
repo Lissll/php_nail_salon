@@ -79,17 +79,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     badge.className = `status-badge status-${status}`;
                 }
 
-                const statusCell = document.getElementById(`status-cell-${select.dataset.id}`);
-                if (statusCell) {
-                    statusCell.querySelector('.cancellation-reason')?.remove();
-                    if (status === 'cancelled' && data.cancellation_reason) {
-                        const reason = document.createElement('small');
-                        reason.className = 'd-block text-muted cancellation-reason';
-                        reason.textContent = `Причина: ${data.cancellation_reason}`;
-                        statusCell.append(reason);
-                    }
-                }
-
                 select.dataset.previousValue = status;
                 select.dataset.currentStatus = status;
                 showMessage('Статус записи обновлён.');

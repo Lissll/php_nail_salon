@@ -65,7 +65,6 @@
                                 @case('cancelled') Отменена @break
                             @endswitch
                         </span>
-                        @if($appointment->cancellation_reason)<small class="d-block text-muted cancellation-reason">Причина: {{ $appointment->cancellation_reason }}</small>@endif
                     </td>
                     @if(Auth::user()->isMaster() || Auth::user()->isAdmin() || Auth::user()->isManager())
                     <td data-label="Действия" class="appointment-actions">

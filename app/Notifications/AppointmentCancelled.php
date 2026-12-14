@@ -4,7 +4,6 @@ namespace App\Notifications;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
-use Illuminate\Notifications\Messages\DatabaseMessage;
 
 class AppointmentCancelled extends Notification
 {
@@ -14,6 +13,7 @@ class AppointmentCancelled extends Notification
         private readonly int $appointmentId,
         private readonly string $serviceName,
         private readonly string $date,
+        private readonly ?string $reason = null
     ) {
     }
 
@@ -24,9 +24,15 @@ class AppointmentCancelled extends Notification
 
     public function toDatabase(object $notifiable): array
     {
+        $message = "Ваша запись на услугу «{$this->serviceName}» от {$this->date} была отменена.";
+
+        if (filled($this->reason)) {
+            $message .= ' Причина: ' . trim($this->reason);
+        }
+
         return [
             'title' => 'Запись отменена',
-            'message' => "Ваша запись на услугу «{$this->serviceName}» от {$this->date} была отменена.",
+            'message' => $message,
             'appointment_id' => $this->appointmentId,
         ];
     }

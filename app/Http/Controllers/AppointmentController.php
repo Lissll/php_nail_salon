@@ -420,7 +420,6 @@ class AppointmentController extends Controller
             'status_text' => $labels[$appointment->status],
             'status_class' => 'status-' . $appointment->status,
             'message' => 'Статус обновлён',
-            'cancellation_reason' => $appointment->cancellation_reason,
         ]);
     }
 

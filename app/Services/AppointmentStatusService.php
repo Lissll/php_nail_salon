@@ -27,7 +27,8 @@ class AppointmentStatusService
                 $appointment->client->notify(new AppointmentCancelled(
                     $appointment->id,
                     $appointment->service?->name ?? 'услуга',
-                    $appointment->appointment_date?->format('d.m.Y H:i') ?? ''
+                    $appointment->appointment_date?->format('d.m.Y H:i') ?? '',
+                    $appointment->cancellation_reason
                 ));
             }
         }

@@ -19,7 +19,7 @@
             <div class="card h-100 service-card">
                 <div class="card-body d-flex flex-column p-4">
                     <div class="d-flex align-items-start gap-3 mb-3">
-                        <span style="width: 3rem; height: 3rem; border-radius: 1rem; background: var(--rn-grad); color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-family: var(--rn-font-display); font-size: 1.2rem; font-weight: 700; flex-shrink: 0; box-shadow: 0 6px 16px rgba(245, 50, 122, .3);">
+                        <span style="width: 3rem; height: 3rem; border-radius: 1rem; background: var(--rn-primary); color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-family: var(--rn-font-display); font-size: 1.2rem; font-weight: 700; flex-shrink: 0; box-shadow: 0 6px 16px rgba(245, 50, 122, .3);">
                             {{ mb_strtoupper(mb_substr($service->name, 0, 1)) }}
                         </span>
                         <div style="min-width: 0;">

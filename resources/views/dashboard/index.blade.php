@@ -11,11 +11,17 @@
             ['label' => 'Выполнено', 'value' => $stats['completed_appointments'], 'icon' => 'bi-check2-circle'],
             ['label' => 'Сегодня', 'value' => $stats['today_appointments'], 'icon' => 'bi-sun'],
         ];
+    } elseif ($user->isMaster()) {
+        $statCards = [
+            ['label' => 'Сегодня', 'value' => $stats['my_today_appointments'] ?? 0, 'icon' => 'bi-calendar-day'],
+            ['label' => 'Ожидают', 'value' => $stats['my_pending_appointments'] ?? 0, 'icon' => 'bi-hourglass-split'],
+            ['label' => 'На неделю', 'value' => $stats['my_week_appointments'] ?? 0, 'icon' => 'bi-calendar-week'],
+        ];
     } else {
         $statCards = [
-            ['label' => 'Мои записи', 'value' => $stats['my_appointments'], 'icon' => 'bi-calendar3'],
-            ['label' => 'Предстоящие', 'value' => $stats['my_upcoming_appointments'], 'icon' => 'bi-calendar-heart'],
-            ['label' => 'Выполнено', 'value' => $stats['my_completed_appointments'], 'icon' => 'bi-check2-circle'],
+            ['label' => 'Мои записи', 'value' => $stats['my_appointments'] ?? 0, 'icon' => 'bi-calendar3'],
+            ['label' => 'Предстоящие', 'value' => $stats['my_upcoming_appointments'] ?? 0, 'icon' => 'bi-calendar-heart'],
+            ['label' => 'Выполнено', 'value' => $stats['my_completed_appointments'] ?? 0, 'icon' => 'bi-check2-circle'],
         ];
     }
     if ($user->isAdmin()) {
