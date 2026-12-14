@@ -8,6 +8,8 @@ use App\Models\Service;
 use App\Models\ServiceCombo;
 use App\Models\User;
 use App\Models\PromoCode;
+use App\Models\AppointmentExtra;
+use App\Services\AppointmentStatusService;
 use App\Services\AppointmentScheduleService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -15,35 +17,34 @@ use Illuminate\Support\Facades\Auth;
 
 class AppointmentController extends Controller
 {
-    public function __construct(private readonly AppointmentScheduleService $schedule) {}
+    public function __construct(private readonly AppointmentScheduleService $schedule, private readonly AppointmentStatusService $statusService) {}
 
     public function index()
     {
         $user = Auth::user();
+        $query = Appointment::query()->with(['service', 'master']);
 
         if ($user->isAdmin() || $user->isManager()) {
-            $appointments = Appointment::with(['client', 'service', 'master'])
-                ->orderBy('appointment_date', 'desc')
-                ->get();
+            $query->with('client')->orderByDesc('appointment_date');
         } elseif ($user->isMaster()) {
-            $appointments = Appointment::with(['client', 'service'])
-                ->where('master_id', $user->id)
-                ->orderBy('appointment_date', 'asc')
-                ->get();
+            $query->where('master_id', $user->id)->orderBy('appointment_date');
         } else {
-            $appointments = Appointment::with(['service', 'master'])
-                ->where('client_id', $user->id)
-                ->orderBy('appointment_date', 'desc')
-                ->get();
+            $query->where('client_id', $user->id)->orderByDesc('appointment_date');
         }
 
+        $appointments = $query->paginate(25)->withQueryString();
+        $currentAppointments = $appointments->getCollection();
         $masterDailySummary = $user->isMaster()
-            ? $appointments->filter(fn ($item) => $item->status !== Appointment::STATUS_CANCELLED)->groupBy(fn ($item) => Carbon::parse($item->appointment_date)->toDateString())
+            ? $currentAppointments
+                ->filter(fn ($item) => $item->status !== Appointment::STATUS_CANCELLED)
+                ->groupBy(fn ($item) => Carbon::parse($item->appointment_date)->toDateString())
             : collect();
+
         $masterDailyTimeline = [];
         foreach ($masterDailySummary as $day => $items) {
             $date = Carbon::parse($day);
             [$from, $to] = $this->schedule->workingHours($date);
+
             for ($minute = $from * 60; $minute < $to * 60; $minute += 30) {
                 $slotStart = $date->copy()->startOfDay()->addMinutes($minute);
                 $busy = $items->contains(function ($item) use ($slotStart) {
@@ -54,16 +55,13 @@ class AppointmentController extends Controller
             }
         }
 
-        return view('appointments.index', compact(
-            'appointments',
-            'masterDailySummary',
-            'masterDailyTimeline'
-        ));
+        return view('appointments.index', compact('appointments', 'masterDailySummary', 'masterDailyTimeline'));
     }
 
     public function create()
     {
         $services = Service::all();
+        $extras = AppointmentExtra::all();
         $masters = User::where('role', User::ROLE_MASTER)->get();
         $clients = User::where('role', User::ROLE_CLIENT)->get();
         $requestedServiceId = request()->query('service_id');
@@ -91,6 +89,7 @@ class AppointmentController extends Controller
 
         return view('appointments.create', compact(
             'services',
+            'extras',
             'masters',
             'clients',
             'isAdminOrManager',
@@ -149,6 +148,8 @@ class AppointmentController extends Controller
             'master_id' => 'required|exists:users,id',
             'appointment_date' => 'required|date|after_or_equal:today',
             'appointment_time' => ['required', 'regex:/^(?:[01]\d|2[0-3]):[0-5]\d$/'],
+            'extras' => 'nullable|array',
+            'extras.*' => 'integer|exists:appointment_extras,id',
         ]);
 
         if ($user->isAdmin() || $user->isManager()) {
@@ -192,7 +193,7 @@ class AppointmentController extends Controller
             }
         }
 
-        Appointment::create([
+        $appointment = Appointment::create([
             'client_id' => $clientId,
             'service_id' => $validated['service_id'],
             'master_id' => $validated['master_id'],
@@ -203,6 +204,8 @@ class AppointmentController extends Controller
             'promo_discount_percent' => $promoCode?->discount_percent,
             'promo_code_text' => $promoCode?->code,
         ]);
+        $extras = AppointmentExtra::whereIn('id', $request->input('extras', []))->get();
+        $appointment->extras()->attach($extras->mapWithKeys(fn ($extra) => [$extra->id => ['price' => $extra->price]]));
 
         $message = 'Запись успешно создана';
         if ($discountPercent || $promoCode) {
@@ -385,32 +388,40 @@ class AppointmentController extends Controller
 
     public function updateStatus(Request $request, Appointment $appointment)
     {
-        try {
-            $status = $request->input('status');
+        $user = $request->user();
+        abort_unless(
+            $user && ($user->isAdmin() || $user->isManager() || ($user->isMaster() && (int) $appointment->master_id === (int) $user->id)),
+            403,
+            'У вас нет прав на изменение этой записи.'
+        );
 
-            if (!in_array($status, ['pending', 'confirmed', 'completed', 'cancelled'])) {
-                return response()->json(['success' => false, 'error' => 'Некорректный статус'], 400);
-            }
+        $validated = $request->validate([
+            'status' => 'required|in:pending,confirmed,completed,cancelled',
+            'cancellation_reason' => 'nullable|string|max:1000',
+        ]);
 
-            $appointment->status = $status;
-            $appointment->save();
+        $this->statusService->change(
+            $appointment,
+            $validated['status'],
+            $validated['status'] === Appointment::STATUS_CANCELLED ? ($validated['cancellation_reason'] ?? null) : null
+        );
+        $appointment->refresh();
 
-            $statusText = $this->getStatusText($status);
-            $statusClass = $this->getStatusClass($status);
+        $labels = [
+            Appointment::STATUS_PENDING => 'Ожидает',
+            Appointment::STATUS_CONFIRMED => 'Подтверждена',
+            Appointment::STATUS_COMPLETED => 'Выполнена',
+            Appointment::STATUS_CANCELLED => 'Отменена',
+        ];
 
-            return response()->json([
-                'success' => true,
-                'status' => $status,
-                'status_text' => $statusText,
-                'status_class' => $statusClass,
-                'message' => 'Статус обновлен'
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'error' => $e->getMessage()
-            ], 500);
-        }
+        return response()->json([
+            'success' => true,
+            'status' => $appointment->status,
+            'status_text' => $labels[$appointment->status],
+            'status_class' => 'status-' . $appointment->status,
+            'message' => 'Статус обновлён',
+            'cancellation_reason' => $appointment->cancellation_reason,
+        ]);
     }
 
     public function destroy(Appointment $appointment)

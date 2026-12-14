@@ -26,15 +26,20 @@ class DashboardController extends Controller
         $user = Auth::user();
         
         if (!$user) {
-            $services = Service::all();
+            $services = Service::query()->select(['id', 'name', 'description', 'duration', 'price'])->orderBy('name')->get();
             $serviceOfTheDay = DailyServicePromotion::forToday();
-            $combos = ServiceCombo::with(['service1', 'service2'])->get();
+            $combos = ServiceCombo::with(['service1:id,name,price', 'service2:id,name,price'])->get();
 
             return view('dashboard.guest', compact('services', 'serviceOfTheDay', 'combos'));
         }
 
-        $serviceOfTheDay = DailyServicePromotion::forToday();
-        $combos = ServiceCombo::with(['service1', 'service2'])->get();
+        $serviceOfTheDay = null;
+        $combos = collect();
+
+        if ($user->isClient()) {
+            $serviceOfTheDay = DailyServicePromotion::forToday();
+            $combos = ServiceCombo::with(['service1:id,name,price', 'service2:id,name,price'])->get();
+        }
 
         $stats = match (true) {
             $user->isAdmin() => $this->adminStats->get(),

@@ -49,14 +49,9 @@
                         <label for="role" class="form-label">Роль</label>
                         <select class="form-select @error('role') is-invalid @enderror" id="role" name="role" required>
                             <option value="">Выберите роль</option>
-                            @if(Auth::user()->isAdmin())
-                                <option value="admin">Администратор</option>
-                                <option value="manager">Менеджер</option>
-                                <option value="master">Мастер</option>
-                                <option value="client">Клиент</option>
-                            @else
-                                <option value="client">Клиент</option>
-                            @endif
+                            @foreach($roles as $role)
+                                <option value="{{ $role->slug }}" @selected(old('role') === $role->slug)>{{ $role->name }}</option>
+                            @endforeach
                         </select>
                         @error('role')
                             <div class="invalid-feedback">{{ $message }}</div>

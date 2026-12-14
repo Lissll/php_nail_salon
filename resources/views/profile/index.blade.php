@@ -15,7 +15,7 @@
         <div class="card text-center rn-sticky">
             <div class="card-body p-4 p-lg-5">
                 <div class="rn-avatar mx-auto mb-3">
-                    {{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}
+                    @if($user->avatar)<img src="{{ asset('storage/'.$user->avatar) }}" alt="Аватар" class="profile-avatar">@else{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}@endif
                 </div>
                 <h4 class="mb-2">{{ $user->name }}</h4>
                 <span class="rn-role-pill mb-4 d-inline-block">
@@ -56,11 +56,32 @@
                 Редактирование профиля
             </div>
             <div class="card-body p-4 p-lg-5">
-                <form method="POST" action="{{ route('profile.update') }}">
+                <form method="POST" enctype="multipart/form-data" action="{{ route('profile.update') }}">
                     @csrf
                     @method('PUT')
 
                     <h6 class="rn-section-title"><i class="bi bi-person"></i> Основная информация</h6>
+                    @if($user->isMaster())
+                        <div class="mb-4">
+                            <label for="avatar" class="form-label">Фотография профиля</label>
+                            <div class="d-flex align-items-center gap-3 flex-wrap">
+                                <div class="rn-avatar profile-avatar-current">
+                                    @if($user->avatar)
+                                        <img src="{{ asset('storage/' . $user->avatar) }}" alt="Текущая фотография мастера" class="profile-avatar">
+                                    @else
+                                        {{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}
+                                    @endif
+                                </div>
+                                <div class="flex-grow-1">
+                                    <input type="file" id="avatar" name="avatar" class="form-control @error('avatar') is-invalid @enderror" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+                                    <div class="form-text">Можно загрузить JPG, PNG или WEBP размером до 2 МБ. Новая фотография заменит текущую.</div>
+                                    @error('avatar')
+                                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+                    @endif
 
                     <div class="row g-3 mb-4">
                         <div class="col-md-6 mb-1">

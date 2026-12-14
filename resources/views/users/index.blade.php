@@ -12,7 +12,7 @@
                 Команда и пользователи
             @endif
         </h2>
-        <p class="page-subtitle">{{ $users->count() }} {{ trans_choice('пользователь|пользователя|пользователей', $users->count()) }}</p>
+        <p class="page-subtitle">{{ $users->total() }} {{ trans_choice('пользователь|пользователя|пользователей', $users->total()) }}</p>
     </div>
     <a href="{{ route('users.create') }}" class="btn btn-primary">
         <i class="bi bi-person-plus"></i> Создать пользователя
@@ -91,6 +91,10 @@
     </div>
 </div>
 
+@if($users->hasPages())
+    <div class="mt-4">{{ $users->links() }}</div>
+@endif
+
 <div class="modal fade" id="deleteUserModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -111,29 +115,5 @@
 @endsection
 
 @push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const modalElement = document.getElementById('deleteUserModal');
-    if (!modalElement) return;
-
-    const deleteUserModal = new bootstrap.Modal(modalElement);
-    const deleteUserName = document.getElementById('delete-user-name');
-    const confirmDeleteBtn = document.getElementById('confirm-delete-user-btn');
-    let targetFormId = null;
-
-    document.querySelectorAll('.open-delete-user-modal').forEach(button => {
-        button.addEventListener('click', function () {
-            targetFormId = this.dataset.formId;
-            deleteUserName.textContent = this.dataset.userName || 'этого пользователя';
-            deleteUserModal.show();
-        });
-    });
-
-    confirmDeleteBtn.addEventListener('click', function () {
-        if (!targetFormId) return;
-        const targetForm = document.getElementById(targetFormId);
-        if (targetForm) targetForm.submit();
-    });
-});
-</script>
+<script src="{{ asset('js/users.js') }}" defer></script>
 @endpush

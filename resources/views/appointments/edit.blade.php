@@ -8,7 +8,7 @@
         <div class="card">
             <div class="card-header bg-warning">
                 <h4 class="mb-0">
-                    <i class="bi bi-pencil"></i> Редактирование записи #{{ $appointment->id }}
+                    Редактирование записи {{ $appointment->id }}
                 </h4>
             </div>
             <div class="card-body">
@@ -82,10 +82,10 @@
                     
                     <div class="d-grid gap-2">
                         <button type="submit" class="btn btn-primary">
-                            <i class="bi bi-save"></i> Сохранить изменения
+                            Сохранить изменения
                         </button>
                         <a href="{{ route('appointments.index') }}" class="btn btn-secondary">
-                            <i class="bi bi-arrow-left"></i> Назад
+                            Назад
                         </a>
                     </div>
                 </form>

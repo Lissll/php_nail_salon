@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\SoftDeletes;
+
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
+    use SoftDeletes;
+
     use Notifiable;
 
     const ROLE_ADMIN = 'admin';
@@ -27,6 +31,7 @@ class User extends Authenticatable
         'work_style',
         'services_description',
         'phone',
+        'avatar',
     ];
 
     protected $hidden = [
@@ -40,6 +45,11 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function roleRecord()
+    {
+        return $this->belongsTo(Role::class, 'role', 'slug');
     }
 
     public function appointmentsAsMaster()

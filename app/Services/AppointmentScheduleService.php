@@ -13,6 +13,11 @@ class AppointmentScheduleService
         return $date->isWeekend() ? [10, 19] : [9, 21];
     }
 
+    public function workingHoursDescription(): string
+    {
+        return 'Пн–Пт: 9:00–21:00 · Сб–Вс: 10:00–19:00';
+    }
+
     public function withinWorkingHours(Carbon $start, int $duration): bool
     {
         [$from, $to] = $this->workingHours($start);
@@ -29,8 +34,8 @@ class AppointmentScheduleService
 
     public function hasConflict(int $masterId, Carbon $start, int $duration, array $pending = [], ?int $exceptId = null): bool
     {
-        $appointments = Appointment::with('service')->where('master_id', $masterId)
-            ->whereDate('appointment_date', $start->toDateString())
+        $appointments = Appointment::query()->select(['id', 'service_id', 'appointment_date'])->with('service:id,duration')->where('master_id', $masterId)
+            ->whereBetween('appointment_date', [$start->copy()->startOfDay(), $start->copy()->endOfDay()])
             ->where('status', '!=', Appointment::STATUS_CANCELLED)
             ->when($exceptId, fn ($query) => $query->where('id', '!=', $exceptId))->get();
 
@@ -54,8 +59,8 @@ class AppointmentScheduleService
         $day = Carbon::parse($date);
         if ($day->lt(today())) return [];
         [$from, $to] = $this->workingHours($day);
-        $busy = Appointment::with('service')->where('master_id', $masterId)
-            ->whereDate('appointment_date', $date)->where('status', '!=', Appointment::STATUS_CANCELLED)->get();
+        $busy = Appointment::query()->select(['id', 'service_id', 'appointment_date'])->with('service:id,duration')->where('master_id', $masterId)
+            ->whereBetween('appointment_date', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])->where('status', '!=', Appointment::STATUS_CANCELLED)->get();
         $result = ['available' => [], 'busy' => []];
         $cursor = $day->copy()->startOfDay()->addHours($from);
         $close = $day->copy()->startOfDay()->addHours($to);

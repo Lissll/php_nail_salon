@@ -58,6 +58,7 @@
                                 <option value="{{ $master->id }}"
                                         data-specialization="{{ $master->specialization }}"
                                         data-experience="{{ $master->experience_years }}"
+                                        data-avatar="{{ $master->avatar ? asset('storage/' . $master->avatar) : '' }}"
                                         data-profile-url="{{ route('masters.show', $master) }}"
                                         @selected((string)old('master_id') === (string)$master->id)>
                                     {{ $master->name }}
@@ -66,6 +67,31 @@
                         </select>
                         <div id="master-preview" class="master-preview d-none" aria-live="polite"></div>
                         <div id="service-info" class="service-summary mt-3">{{ $hasService ? '' : 'После выбора услуги здесь появятся её длительность и стоимость.' }}</div>
+
+                        @if($extras->isNotEmpty())
+                            <div class="booking-extras mt-4">
+                                <div class="booking-extras-heading">
+                                    <div>
+                                        <h6>Дополнительные услуги</h6>
+                                        <p>Добавьте детали, чтобы сделать маникюр особенным</p>
+                                    </div>
+                                    <span class="extras-optional">По желанию</span>
+                                </div>
+                                <div class="booking-extras-grid">
+                                    @foreach($extras as $extra)
+                                        <label class="extra-option" for="extra-{{ $extra->id }}">
+                                            <input class="extra-option-input" type="checkbox" id="extra-{{ $extra->id }}" name="extras[]" value="{{ $extra->id }}" @checked(in_array($extra->id, old('extras', [])))>
+                                            <span class="extra-option-check"><i class="bi bi-check2"></i></span>
+                                            <span class="extra-option-content">
+                                                <strong>{{ $extra->name }}</strong>
+                                                @if($extra->description)<small>{{ $extra->description }}</small>@endif
+                                            </span>
+                                            <span class="extra-option-price">+{{ number_format($extra->price, 0, ',', ' ') }} ₽</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endif
                     </div>
                 </section>
 
@@ -116,42 +142,9 @@
 @endsection
 
 @push('styles')
-<style>
-.booking-page{max-width:1120px;margin:auto}
-.booking-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:2rem}
-.eyebrow{font-size:.7rem;letter-spacing:.16em;font-weight:800;color:var(--rn-600)}
-.booking-card,.booking-summary{border:1px solid var(--rn-border-soft);border-radius:1.35rem;box-shadow:var(--rn-shadow-sm);background:#fff}
-/* Ниже шапки (navbar z-index 1030), чтобы блок с промокодом не перекрывал меню */
-.booking-summary{top:100px;z-index:10}
-.step-title{display:flex;gap:1rem;align-items:center;margin-bottom:1.6rem}
-.step-title>span{width:2.5rem;height:2.5rem;display:grid;place-items:center;border-radius:.85rem;background:var(--rn-100);color:var(--rn-700);font-weight:900;flex-shrink:0}
-.step-title h5{margin:0}
-.step-title p{margin:.25rem 0 0;color:var(--rn-muted);font-size:.82rem}
-.service-summary{padding:1rem;border-radius:1rem;background:var(--rn-50);color:var(--rn-ink-soft);font-size:.9rem}
-.master-preview{display:flex;gap:1rem;align-items:center;padding:1rem;margin-top:.75rem;border:1px solid var(--rn-border);border-radius:1rem;background:#fff}
-.master-avatar{width:3.2rem;height:3.2rem;border-radius:1rem;background:var(--rn-grad-soft);display:grid;place-items:center;color:var(--rn-700);font-weight:900;font-size:1.2rem;flex-shrink:0}
-.master-preview a{display:inline-block;margin-top:.35rem;font-size:.82rem;font-weight:800;color:var(--rn-700)}
-.slot-legend{display:flex;gap:1.2rem;font-size:.8rem;color:var(--rn-muted);margin:1rem 0}
-.slot-legend span{display:flex;align-items:center;gap:.45rem}
-.slot-dot{width:.65rem;height:.65rem;border-radius:50%;display:inline-block}
-.slot-dot.free{background:#45b98b}
-.slot-dot.busy{background:#e4a0b4}
-.slot-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.55rem}
-.slot-button{border:1px solid #b9e6d4;background:#f1fbf6;color:#18764f;border-radius:.75rem;padding:.7rem .25rem;font-weight:800;font-size:.88rem;cursor:pointer}
-.slot-button:hover,.slot-button.selected{background:#258b65;color:#fff;border-color:#258b65}
-.slot-button.busy{background:#f9edf1;border-color:#f1dce4;color:#c08b9d;cursor:not-allowed;text-decoration:line-through}
-.slots-empty{color:var(--rn-muted);font-size:.9rem;padding:.5rem 0}
-.summary-line{display:flex;justify-content:space-between;align-items:center;padding:.55rem 0;border-bottom:1px dashed var(--rn-border-soft);font-size:.92rem}
-.summary-line span{color:var(--rn-muted)}
-.summary-line strong{font-weight:800}
-.date-control{cursor:pointer}
-@media(max-width:575px){
-  .booking-heading{align-items:flex-start;gap:1rem}
-  .slot-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .booking-card .card-body{padding:1.25rem!important}
-}
-</style>
+
 @endpush
 
 @push('scripts')
+    <script src="{{ asset('js/booking.js') }}" defer></script>
 @endpush

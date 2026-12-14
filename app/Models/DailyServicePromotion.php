@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\SoftDeletes;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DailyServicePromotion extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = [
         'service_id',
         'date',
@@ -31,7 +35,7 @@ class DailyServicePromotion extends Model
     public static function forToday(): ?self
     {
         return static::with('service')
-            ->whereDate('date', today())
+            ->where('date', today()->toDateString())
             ->first();
     }
 }

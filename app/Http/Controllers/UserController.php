@@ -3,30 +3,33 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Models\Role;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use App\Services\UserManagementService;
 
 class UserController extends Controller
 {
+    public function __construct(private readonly UserManagementService $users) {}
     public function index()
     {
         $users = Auth::user()->isManager()
-            ? User::where('role', User::ROLE_CLIENT)->orderBy('name')->get()
-            : User::orderBy('name')->get();
+            ? User::where('role', User::ROLE_CLIENT)->orderBy('name')->paginate(30)->withQueryString()
+            : User::orderBy('name')->paginate(30)->withQueryString();
 
         return view('users.index', compact('users'));
     }
 
     public function create()
     {
-        return view('users.create');
+        $roles = Role::query()->when(Auth::user()->isManager(), fn($q) => $q->where('slug','client'))->get();
+        return view('users.create', compact('roles'));
     }
 
     public function store(Request $request)
     {
-        $roleRule = Auth::user()->isAdmin()
-            ? 'required|in:admin,manager,master,client'
-            : 'required|in:client';
+        $allowedRoles = Role::query()->when(Auth::user()->isManager(), fn($q) => $q->where('slug','client'))->pluck('slug')->all();
+        $roleRule = ['required', 'in:'.implode(',', $allowedRoles)];
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -35,7 +38,7 @@ class UserController extends Controller
             'role' => $roleRule,
         ]);
 
-        $user = User::create([
+        $this->users->create([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => $validated['password'],
@@ -48,12 +51,13 @@ class UserController extends Controller
 
     public function edit(User $user)
     {
+        $roles = \App\Models\Role::query()->when(Auth::user()->isManager(), fn($q) => $q->where('slug','client'))->get();
         if (Auth::user()->isAdmin()) {
-            return view('users.edit', compact('user'));
+            return view('users.edit', compact('user','roles'));
         }
         
         if (Auth::user()->isManager() && $user->isClient()) {
-            return view('users.edit', compact('user'));
+            return view('users.edit', compact('user','roles'));
         }
         
         abort(403, 'У вас нет прав для редактирования этого пользователя');
@@ -65,9 +69,8 @@ class UserController extends Controller
             abort_unless($user->isClient(), 403, 'Менеджер может редактировать только учётные записи клиентов');
         }
 
-        $roleRule = Auth::user()->isAdmin()
-            ? 'required|in:admin,manager,master,client'
-            : 'required|in:client';
+        $allowedRoles = Role::query()->when(Auth::user()->isManager(), fn($q) => $q->where('slug','client'))->pluck('slug')->all();
+        $roleRule = ['required', 'in:'.implode(',', $allowedRoles)];
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -75,7 +78,7 @@ class UserController extends Controller
             'role' => $roleRule,
         ]);
 
-        $user->update($validated);
+        $this->users->update($user, $validated);
 
         return redirect()->route('users.index')
             ->with('success', 'Пользователь успешно обновлен');
@@ -95,7 +98,7 @@ class UserController extends Controller
             }
         }
 
-        $user->delete();
+        $this->users->archive($user);
 
         return redirect()->route('users.index')
             ->with('success', 'Пользователь успешно удален');

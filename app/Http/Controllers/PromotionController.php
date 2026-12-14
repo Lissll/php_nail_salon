@@ -7,9 +7,11 @@ use App\Models\Service;
 use App\Models\ServiceCombo;
 use App\Models\PromoCode;
 use Illuminate\Http\Request;
+use App\Services\PromotionManagementService;
 
 class PromotionController extends Controller
 {
+    public function __construct(private readonly PromotionManagementService $promotions) {}
     public function manage()
     {
         $services = Service::orderBy('name')->get();
@@ -32,19 +34,19 @@ class PromotionController extends Controller
             'expires_at' => 'nullable|date|after_or_equal:today',
         ]);
         $data['created_by'] = $request->user()->id;
-        PromoCode::create($data);
+        $this->promotions->createCode($data);
         return redirect()->route('promotions.manage')->with('success', 'Промокод создан');
     }
 
     public function toggleCode(PromoCode $promoCode)
     {
-        $promoCode->update(['is_active' => !$promoCode->is_active]);
+        $this->promotions->toggleCode($promoCode);
         return back()->with('success', 'Статус промокода обновлён');
     }
 
     public function destroyCode(PromoCode $promoCode)
     {
-        $promoCode->delete();
+        $this->promotions->archiveCode($promoCode);
         return back()->with('success', 'Промокод удалён');
     }
 
@@ -56,13 +58,7 @@ class PromotionController extends Controller
             'discount_percent' => 'required|integer|min:1|max:99',
         ]);
 
-        DailyServicePromotion::updateOrCreate(
-            ['date' => $validated['date']],
-            [
-                'service_id' => $validated['service_id'],
-                'discount_percent' => $validated['discount_percent'],
-            ]
-        );
+        $this->promotions->saveDaily($validated);
 
         return redirect()->route('promotions.manage')
             ->with('success', 'Услуга дня успешно сохранена');
@@ -70,7 +66,7 @@ class PromotionController extends Controller
 
     public function destroyDaily(DailyServicePromotion $dailyServicePromotion)
     {
-        $dailyServicePromotion->delete();
+        $this->promotions->archiveDaily($dailyServicePromotion);
 
         return redirect()->route('promotions.manage')
             ->with('success', 'Услуга дня удалена');
@@ -85,7 +81,7 @@ class PromotionController extends Controller
             'discount_percent' => 'required|integer|min:1|max:99',
         ]);
 
-        ServiceCombo::create($validated);
+        $this->promotions->createCombo($validated);
 
         return redirect()->route('promotions.manage')
             ->with('success', 'Комбо-услуга успешно добавлена');
@@ -100,7 +96,7 @@ class PromotionController extends Controller
             'discount_percent' => 'required|integer|min:1|max:99',
         ]);
 
-        $combo->update($validated);
+        $this->promotions->updateCombo($combo, $validated);
 
         return redirect()->route('promotions.manage')
             ->with('success', 'Комбо-услуга успешно обновлена');
@@ -108,7 +104,7 @@ class PromotionController extends Controller
 
     public function destroyCombo(ServiceCombo $combo)
     {
-        $combo->delete();
+        $this->promotions->archiveCombo($combo);
 
         return redirect()->route('promotions.manage')
             ->with('success', 'Комбо-услуга удалена');

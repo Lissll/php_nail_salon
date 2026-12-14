@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\SoftDeletes;
+
 use Illuminate\Database\Eloquent\Model;
 
 class Appointment extends Model
 {
+    use SoftDeletes;
+
     const STATUS_PENDING = 'pending';
     const STATUS_CONFIRMED = 'confirmed';
     const STATUS_COMPLETED = 'completed';
@@ -22,6 +26,7 @@ class Appointment extends Model
         'promo_code_id',
         'promo_discount_percent',
         'promo_code_text',
+        'cancellation_reason',
     ];
 
     protected $casts = [
@@ -55,7 +60,8 @@ class Appointment extends Model
         $price = (float) $this->service->price;
 
         $discount = max((int) $this->discount_percent, (int) $this->promo_discount_percent);
-        return $discount > 0 ? round($price * (1 - $discount / 100), 2) : $price;
+        $servicePrice = $discount > 0 ? round($price * (1 - $discount / 100), 2) : $price;
+        return $servicePrice + (float) $this->extras()->sum('appointment_extra_pivot.price');
     }
 
     public function getPromotionLabelAttribute(): ?string
@@ -78,6 +84,11 @@ class Appointment extends Model
     public function promoCode()
     {
         return $this->belongsTo(PromoCode::class);
+    }
+
+    public function extras()
+    {
+        return $this->belongsToMany(AppointmentExtra::class, 'appointment_extra_pivot')->withPivot('price')->withTimestamps();
     }
 
     public function master()

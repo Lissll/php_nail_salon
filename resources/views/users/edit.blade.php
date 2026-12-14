@@ -35,14 +35,9 @@
                     <div class="mb-3">
                         <label for="role" class="form-label">Роль</label>
                         <select class="form-select @error('role') is-invalid @enderror" id="role" name="role" required>
-                            @if(Auth::user()->isAdmin())
-                                <option value="admin" {{ $user->role === 'admin' ? 'selected' : '' }}>Администратор</option>
-                                <option value="manager" {{ $user->role === 'manager' ? 'selected' : '' }}>Менеджер</option>
-                                <option value="master" {{ $user->role === 'master' ? 'selected' : '' }}>Мастер</option>
-                                <option value="client" {{ $user->role === 'client' ? 'selected' : '' }}>Клиент</option>
-                            @elseif(Auth::user()->isManager())
-                                <option value="client" {{ $user->role === 'client' ? 'selected' : '' }}>Клиент</option>
-                            @endif
+                            @foreach($roles as $role)
+                                <option value="{{ $role->slug }}" @selected($user->role === $role->slug)>{{ $role->name }}</option>
+                            @endforeach
                         </select>
                         @error('role')
                             <div class="invalid-feedback">{{ $message }}</div>

@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\DailyServicePromotion;
 use App\Models\Service;
 use Illuminate\Http\Request;
+use App\Services\ServiceCatalogService;
 
 class ServiceController extends Controller
 {
+    public function __construct(private readonly ServiceCatalogService $catalog) {}
     public function publicIndex()
     {
         $services = Service::all();
@@ -36,7 +38,7 @@ class ServiceController extends Controller
             'price' => 'required|numeric|min:0',
         ]);
 
-        Service::create($validated);
+        $this->catalog->create($validated);
 
         return redirect()->route('services.manage')
             ->with('success', 'Услуга успешно добавлена');
@@ -56,7 +58,7 @@ class ServiceController extends Controller
             'price' => 'required|numeric|min:0',
         ]);
 
-        $service->update($validated);
+        $this->catalog->update($service, $validated);
 
         return redirect()->route('services.manage')
             ->with('success', 'Услуга успешно обновлена');
@@ -64,7 +66,7 @@ class ServiceController extends Controller
 
     public function destroy(Service $service)
     {
-        $service->delete();
+        $this->catalog->archive($service);
         
         return redirect()->route('services.manage')
             ->with('success', 'Услуга удалена');

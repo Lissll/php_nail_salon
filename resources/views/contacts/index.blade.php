@@ -3,6 +3,7 @@
 @section('title', 'Контакты')
 
 @section('content')
+@if(auth()->check() && (auth()->user()->isAdmin() || auth()->user()->isManager()))<div class="text-end mb-3"><a class="btn btn-outline-primary" href="{{ route('contacts.edit') }}">Редактировать контакты</a></div>@endif
 <div class="row mb-4">
     <div class="col-12 text-center">
         <h2 class="page-heading mb-2">Контакты</h2>
@@ -10,9 +11,9 @@
     </div>
 </div>
 
-<div class="row g-4 justify-content-center">
-    <div class="col-md-5">
-        <div class="card mb-4">
+<div class="row g-4 align-items-stretch contacts-layout">
+    <div class="col-md-5 d-flex">
+        <div class="card contacts-info-card w-100">
             <div class="card-header bg-primary">
                 Контактная информация
             </div>
@@ -23,7 +24,7 @@
                     </span>
                     <div>
                         <div class="text-muted" style="font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;">Адрес</div>
-                        <div style="font-weight: 700; line-height: 1.5;">г. Москва, ул. Большая Дмитровка, д. 8, стр. 1<br><span class="text-muted" style="font-size: .88rem; font-weight: 600;">м. Кузнецкий мост / м. Театральная</span></div>
+                        <div style="font-weight: 700; line-height: 1.5;">{{ $contacts->address ?: 'г. Москва, ул. Большая Дмитровка, д. 8, стр. 1' }}<br><span class="text-muted" style="font-size: .88rem; font-weight: 600;">м. Кузнецкий мост / м. Театральная</span></div>
                     </div>
                 </div>
 
@@ -33,7 +34,7 @@
                     </span>
                     <div>
                         <div class="text-muted" style="font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;">Телефон</div>
-                        <div style="font-weight: 700; line-height: 1.5;">+7 (495) 987-65-43<br>+7 (916) 987-65-43</div>
+                        <div style="font-weight: 700; line-height: 1.5;">{{ $contacts->phone ?: '+7 (495) 987-65-43' }}</div>
                     </div>
                 </div>
 
@@ -44,8 +45,8 @@
                     <div>
                         <div class="text-muted" style="font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;">Email</div>
                         <div style="font-weight: 700; line-height: 1.5;">
-                            <a href="mailto:hello@rosenails.ru" class="text-decoration-none" style="color: var(--rn-700);">hello@rosenails.ru</a><br>
-                            <a href="mailto:booking@rosenails.ru" class="text-decoration-none" style="color: var(--rn-700);">booking@rosenails.ru</a>
+                            <a href="mailto:{{ $contacts->email ?: 'hello@rosenails.ru' }}" class="text-decoration-none" style="color: var(--rn-700);">{{ $contacts->email ?: 'hello@rosenails.ru' }}</a><br>
+                            <a href="mailto:{{ $contacts->email ?: 'booking@rosenails.ru' }}" class="text-decoration-none" style="color: var(--rn-700);">{{ $contacts->email ?: 'booking@rosenails.ru' }}</a>
                         </div>
                     </div>
                 </div>
@@ -57,8 +58,7 @@
                     <div>
                         <div class="text-muted" style="font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;">Режим работы</div>
                         <div style="font-weight: 700; line-height: 1.5;">
-                            <span class="rn-chip mb-1">Пн–Пт: 9:00 – 21:00</span><br>
-                            <span class="rn-chip">Сб–Вс: 10:00 – 19:00</span>
+                            <span class="rn-chip mb-1">{{ $workingHours }}</span>
                         </div>
                     </div>
                 </div>
@@ -66,13 +66,13 @@
         </div>
     </div>
 
-    <div class="col-md-7">
-        <div class="card">
+    <div class="col-md-7 d-flex">
+        <div class="card contacts-map-card w-100">
             <div class="card-header bg-primary">
                 Мы на карте
             </div>
             <div class="card-body p-0">
-                <div id="map"></div>
+                <div id="map" aria-label="Карта расположения салона"></div>
             </div>
         </div>
     </div>
@@ -91,7 +91,7 @@
         });
         var placemark = new ymaps.Placemark(coords, {
             hintContent: 'Rose Nails',
-            balloonContent: `<strong>Rose Nails</strong><br>г. Москва, ул. Большая Дмитровка, д. 8, стр. 1`
+            balloonContent: `<strong>Rose Nails</strong><br>{{ $contacts->address ?: 'г. Москва, ул. Большая Дмитровка, д. 8, стр. 1' }}`
         }, { preset: 'islands#pinkDotIcon' });
         myMap.geoObjects.add(placemark);
     }

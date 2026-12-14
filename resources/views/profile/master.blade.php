@@ -6,8 +6,14 @@
     <div class="card master-profile-card">
         <div class="card-body p-4 p-lg-5">
             <div class="text-center">
-                <div class="rn-avatar mx-auto mb-3">{{ mb_strtoupper(mb_substr($master->name, 0, 1)) }}</div>
                 <span class="rn-role-pill">Мастер Rose Nails</span>
+                <div class="master-profile-avatar-wrap mt-3">
+                    @if($master->avatar)
+                        <img src="{{ asset('storage/' . $master->avatar) }}" alt="Аватар {{ $master->name }}" class="master-avatar master-profile-avatar">
+                    @else
+                        <span class="master-avatar master-avatar-placeholder master-profile-avatar">{{ mb_strtoupper(mb_substr($master->name, 0, 1)) }}</span>
+                    @endif
+                </div>
                 <h1 class="page-heading mt-3 mb-2">{{ $master->name }}</h1>
                 <p class="text-muted mb-0">{{ $master->specialization ?: 'Мастер ногтевого сервиса' }}</p>
             </div>
@@ -48,7 +54,5 @@
 @endsection
 
 @push('styles')
-<style>
-.master-profile-page{max-width:900px;margin:0 auto}.master-profile-card{border:1px solid var(--rn-border-soft);border-radius:1.5rem;box-shadow:var(--rn-shadow-sm)}.master-stat{height:100%;padding:1.2rem;border-radius:1rem;background:var(--rn-50);text-align:center}.master-stat strong{display:block;font-size:1.7rem;color:var(--rn-700)}.master-stat span{font-size:.82rem;color:var(--rn-muted)}.master-profile-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.master-profile-details section{padding:1.2rem;border:1px solid var(--rn-border-soft);border-radius:1rem;background:#fff}.master-profile-details h5{font-size:1rem;font-weight:800;margin-bottom:.6rem}.master-profile-details p{margin:0;color:var(--rn-muted);white-space:pre-line;line-height:1.65}@media(max-width:575px){.master-profile-details{grid-template-columns:1fr}}
-</style>
+
 @endpush

@@ -350,3 +350,7 @@
 
 </div>
 @endsection
+
+@push('scripts')
+<script src="{{ asset('js/promotion.js') }}" defer></script>
+@endpush

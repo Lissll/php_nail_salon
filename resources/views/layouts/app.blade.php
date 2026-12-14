@@ -6,15 +6,18 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Rose Nails — @yield('title', 'CRM')</title>
 
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
-    @include('partials.salon-theme')
-    @include('partials.modern-ui')
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/pages.css') }}">
     @stack('styles')
 </head>
 <body class="d-flex flex-column min-vh-100">
-    <nav class="navbar navbar-expand-lg navbar-salon sticky-top">
+    <nav class="navbar navbar-expand-xl navbar-salon sticky-top">
         <div class="container">
             <a class="navbar-brand" href="{{ route('dashboard') }}">
                 Rose Nails
@@ -46,10 +49,38 @@
                                     <i class="bi bi-tag"></i> Акции
                                 </a>
                             </li>
+                            <li class="nav-item"><a class="nav-link {{ request()->routeIs('archive.*') ? 'active' : '' }}" href="{{ route('archive.index') }}"><i class="bi bi-archive"></i> Архив</a></li>
                             <li class="nav-item">
                                 <a class="nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}" href="{{ route('users.index') }}">
                                     <i class="bi bi-people"></i> Команда
                                 </a>
+                            </li>
+                        @endif
+                        @if(Auth::user()->isClient())
+                            @php
+                                $notifications = Auth::user()->notifications()->latest()->limit(5)->get();
+                                $unreadNotificationsCount = Auth::user()->unreadNotifications()->count();
+                            @endphp
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle" href="#" id="notificationsMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="bi bi-bell"></i> Уведомления
+                                    @if($unreadNotificationsCount)<span class="badge bg-danger">{{ $unreadNotificationsCount }}</span>@endif
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="notificationsMenu" style="min-width:280px">
+                                    @forelse($notifications as $notification)
+                                        <li>
+                                            <form method="POST" action="{{ route('notifications.read', $notification->id) }}">
+                                                @csrf
+                                                <button type="submit" class="dropdown-item text-wrap {{ $notification->read_at ? '' : 'fw-bold' }}">
+                                                    <strong>{{ $notification->data['title'] ?? 'Уведомление' }}</strong><br>
+                                                    <small>{{ $notification->data['message'] ?? '' }}</small>
+                                                </button>
+                                            </form>
+                                        </li>
+                                    @empty
+                                        <li><span class="dropdown-item text-muted">Новых уведомлений нет</span></li>
+                                    @endforelse
+                                </ul>
                             </li>
                         @endif
                         <li class="nav-item">
@@ -117,11 +148,7 @@
         </div>
     </footer>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="{{ asset('js/app.js') }}"></script>
-    <script src="{{ asset('js/booking.js') }}"></script>
-    <script src="{{ asset('js/appointments.js') }}"></script>
-    <script src="{{ asset('js/promotions.js') }}"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js" defer></script>
     @stack('scripts')
 </body>
 </html>

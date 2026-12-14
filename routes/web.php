@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Controllers\AppointmentController;
+use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\UserController;
@@ -30,6 +32,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/services/list', [ServiceController::class, 'index'])->name('services.index');
     
     Route::get('/appointments', [AppointmentController::class, 'index'])->name('appointments.index');
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markAsRead'])
+        ->middleware('role:client')->name('notifications.read');
     Route::middleware(['role:admin,manager,client'])->group(function () {
         Route::get('/appointments/create', [AppointmentController::class, 'create'])->name('appointments.create');
         Route::get('/appointments/create-combo/{combo}', [AppointmentController::class, 'createCombo'])->name('appointments.create-combo');
@@ -38,18 +42,22 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/appointments/available-slots', [AppointmentController::class, 'getAvailableSlots'])->name('appointments.available-slots');
     });
 
+    Route::middleware(['role:admin,manager,master'])->group(function () {
+        Route::post('/appointments/{appointment}/status', [AppointmentController::class, 'updateStatus'])->name('appointments.update-status');
+    });
+
     Route::middleware(['role:admin,manager'])->group(function () {
         Route::get('/appointments/{appointment}/edit', [AppointmentController::class, 'edit'])->name('appointments.edit');
         Route::put('/appointments/{appointment}', [AppointmentController::class, 'update'])->name('appointments.update');
         Route::delete('/appointments/{appointment}', [AppointmentController::class, 'destroy'])->name('appointments.destroy');
     });
 
-    Route::middleware(['role:master'])->group(function () {
-        Route::post('/appointments/{appointment}/status', [AppointmentController::class, 'updateStatus'])->name('appointments.update-status');
-    });
-    
     Route::middleware(['role:admin,manager'])->group(function () {
         Route::resource('users', UserController::class)->except('show');
+        Route::get('/contacts/edit', [ContactController::class, 'edit'])->name('contacts.edit');
+        Route::put('/contacts', [ContactController::class, 'update'])->name('contacts.update');
+        Route::get('/archive', [ArchiveController::class, 'index'])->name('archive.index');
+        Route::post('/archive/{type}/{id}/restore', [ArchiveController::class, 'restore'])->name('archive.restore');
         Route::get('/services/manage', [ServiceController::class, 'manage'])->name('services.manage');
         Route::post('/services', [ServiceController::class, 'store'])->name('services.store');
         Route::get('/services/{service}/edit', [ServiceController::class, 'edit'])->name('services.edit');

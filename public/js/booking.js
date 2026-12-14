@@ -97,9 +97,26 @@
             const profileUrl = option.dataset.profileUrl
                 || (root.dataset.masterUrl ? root.dataset.masterUrl.replace('__ID__', masterSelect.value) : '#');
 
-            const avatar = document.createElement('div');
-            avatar.className = 'master-avatar';
-            avatar.textContent = name ? name.charAt(0).toUpperCase() : 'М';
+            const avatarUrl = option.dataset.avatar;
+            let avatar;
+
+            if (avatarUrl) {
+                avatar = document.createElement('img');
+                avatar.className = 'master-avatar master-preview-avatar';
+                avatar.src = avatarUrl;
+                avatar.alt = `Аватар мастера ${name}`;
+                avatar.loading = 'lazy';
+                avatar.onerror = () => {
+                    const fallback = document.createElement('span');
+                    fallback.className = 'master-avatar master-avatar-placeholder';
+                    fallback.textContent = name ? name.charAt(0).toUpperCase() : 'М';
+                    avatar.replaceWith(fallback);
+                };
+            } else {
+                avatar = document.createElement('span');
+                avatar.className = 'master-avatar master-avatar-placeholder';
+                avatar.textContent = name ? name.charAt(0).toUpperCase() : 'М';
+            }
 
             const details = document.createElement('div');
             details.className = 'master-preview-details';
